@@ -7,6 +7,7 @@
   "13-6": "exclude",
   "13-12": "exclude",
   "01-6": "exclude",
-  "01-7": "notify"
+  "01-7": "notify",
+  "01-8": "exclude"
  }
 }
