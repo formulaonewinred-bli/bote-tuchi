@@ -3,6 +3,7 @@
  "done": {
   "14-1": "exclude",
   "10-2": "exclude",
-  "22-1": "notify"
+  "22-1": "notify",
+  "17-5": "notify"
  }
 }
