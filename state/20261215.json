@@ -2,6 +2,7 @@
  "summary": true,
  "done": {
   "18-2": "exclude",
-  "18-3": "exclude"
+  "18-3": "exclude",
+  "18-4": "notify"
  }
 }
