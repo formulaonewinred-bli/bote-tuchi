@@ -5,6 +5,7 @@
   "18-3": "exclude",
   "18-4": "notify",
   "16-4": "exclude",
-  "23-12": "notify"
+  "23-12": "notify",
+  "24-7": "exclude"
  }
 }
