@@ -107,6 +107,27 @@ def main():
         lines.append(f"| {VENUES.get(jcd, jcd)}{mark} | {n} | {pct(h, n)} | {pct(ret, n * 100 * len(bets))} | "
                      f"{pct(in1, n)} | {pct(ah, an)} | {pct(ain1, an)} |")
     lines += ["", f"▲＝全場平均より的中率が5ポイント以上高い／▼＝5ポイント以上低い（ガチガチ条件のレースが50件以上の場のみ）"]
+
+    # ---- 企画レース枠（場×R）ごと ----
+    from .common import NAME_TO_JCD
+    kik = []
+    for venue, rnos in (cfg.get("kikaku") or {}).items():
+        jcd = NAME_TO_JCD.get(venue)
+        for rno in rnos or []:
+            allr = [r for r in by_all.get(jcd, []) if int(r["rno"]) == rno]
+            gr = [r for r in by_g.get(jcd, []) if int(r["rno"]) == rno]
+            n, h, ret, in1 = stat(gr, bets)
+            an, ah, aret, ain1 = stat(allr, bets)
+            kik.append((venue, rno, n, h, ret, in1, an, ah, aret, ain1))
+    kik.sort(key=lambda t: (-(t[3] / t[2]) if t[2] >= 10 else 1, -t[2]))
+    lines += ["", "## 企画レース枠（場×R）ごと", "",
+              "その場・そのRの過去レース全体の集計です（企画が実施されなかった日も含みます）。"
+              "ガチガチ条件のレースが10件未満の枠は、数が少なすぎるため下にまとめています。", "",
+              "| 企画枠 | ガチガチ条件のレース数 | 的中率 | 回収率 | 1号艇1着率 | 参考：全レース数 | 参考：全レースの的中率 | 参考：全レースの回収率 |",
+              "|---|---|---|---|---|---|---|---|"]
+    for venue, rno, n, h, ret, in1, an, ah, aret, ain1 in kik:
+        lines.append(f"| {venue}{rno}R | {n} | {pct(h, n)} | {pct(ret, n * 100 * len(bets))} | {pct(in1, n)} | "
+                     f"{an} | {pct(ah, an)} | {pct(aret, an * 100 * len(bets))} |")
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     log("VENUE_REPORT.md を作成")
     print("\n".join(lines))
