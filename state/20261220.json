@@ -6,6 +6,7 @@
   "09-1": "exclude",
   "13-6": "exclude",
   "16-9": "exclude",
-  "17-12": "notify"
+  "17-12": "notify",
+  "05-12": "notify"
  }
 }
