@@ -5,6 +5,7 @@
   "18-1": "exclude",
   "23-2": "exclude",
   "21-2": "exclude",
-  "09-5": "notify"
+  "09-5": "notify",
+  "18-9": "exclude"
  }
 }
