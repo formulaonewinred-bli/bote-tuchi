@@ -8,6 +8,7 @@
   "15-6": "exclude",
   "15-8": "exclude",
   "01-8": "exclude",
-  "01-12": "exclude"
+  "01-12": "exclude",
+  "20-11": "notify"
  }
 }
