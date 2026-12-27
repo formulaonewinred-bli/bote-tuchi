@@ -32,6 +32,7 @@ class Target:
     nige: float
     nigashi: float
     info: dict | None = None
+    record_only: bool = False   # 通知せず、チェックと記録だけ行う
 
     @property
     def venue(self) -> str:
@@ -91,7 +92,8 @@ def build_targets(hd: str, cfg: dict, rates: Rates):
             if cfg.get("exclude_lady_races", True) and len(race.racers) == 6 and all(r.lady for r in race.racers):
                 lady_excluded.append(f"{venue}{race.rno}R")
                 continue
-            targets.append(Target(race, kinds, n1, n2))
+            ro = set(cfg.get("record_only_kinds") or [])
+            targets.append(Target(race, kinds, n1, n2, record_only=bool(ro) and all(k in ro for k in kinds)))
     targets.sort(key=lambda t: t.race.deadline)
     return targets, lady_excluded
 
@@ -197,18 +199,37 @@ def save_state(hd: str, state: dict, msg: str):
 
 CHECKS = ROOT / "data" / "checks.csv"
 CHECK_FIELDS = ["date", "jcd", "venue", "rno", "deadline", "kinds", "race_type", "nige", "nigashi", "exhibition",
-                "top1", "top1_odds", "top2", "top2_odds", "odds_123", "odds_132", "odds_124", "verdict", "reason"]
+                "top1", "top1_odds", "top2", "top2_odds", "odds_123", "odds_132", "odds_124", "verdict", "reason",
+                "record_only"]
+
+
+def _ensure_header():
+    """列が増えたとき、既存の checks.csv の見出しを新しい列構成に合わせる。"""
+    import csv
+    if not CHECKS.exists():
+        return
+    with open(CHECKS, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+        f.seek(0)
+        header = f.readline().strip().split(",")
+    if header == CHECK_FIELDS:
+        return
+    with open(CHECKS, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CHECK_FIELDS, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
 
 
 def record_check(hd: str, t: Target, verdict: str):
     """チェックした結果を data/checks.csv に1行追記する（的中まとめ用）。"""
     import csv
+    _ensure_header()
     new = not CHECKS.exists()
     CHECKS.parent.mkdir(exist_ok=True)
     info = t.info or {}
     row = {"date": hd, "jcd": t.race.jcd, "venue": t.venue, "rno": t.race.rno, "deadline": t.race.deadline,
            "kinds": "・".join(t.kinds), "race_type": t.race.race_type, "nige": f"{t.nige:.1f}",
-           "nigashi": f"{t.nigashi:.1f}", "verdict": verdict, **info}
+           "nigashi": f"{t.nigashi:.1f}", "verdict": verdict, "record_only": "1" if t.record_only else "", **info}
     with open(CHECKS, "a", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=CHECK_FIELDS, extrasaction="ignore")
         if new:
@@ -260,7 +281,9 @@ def run_auto(cfg: dict, rates: Rates):
             log(f"{t.venue}{t.race.rno}R のチェックまで待機（{check_at:%H:%M}）")
             time.sleep((check_at - now).total_seconds())
         verdict, text = check(t, hd, cfg)
-        if verdict == "notify":
+        if t.record_only:
+            log(f"記録のみ {t.venue}{t.race.rno}R：{'条件を満たした（通知はしない）' if verdict == 'notify' else text}")
+        elif verdict == "notify":
             notify(title_of(t), text, click=kyoteibiyori_url(t.race.jcd, t.race.rno, hd))
         else:
             log(f"除外 {t.venue}{t.race.rno}R：{text}")
@@ -271,12 +294,16 @@ def run_auto(cfg: dict, rates: Rates):
 
 
 def send_summary(targets: list[Target], lady_ex: list[str], prefix: str = ""):
-    if targets:
-        lines = [f"{t.race.deadline} {t.venue}{t.race.rno}R {t.label()}" for t in targets]
+    main_t = [t for t in targets if not t.record_only]
+    rec = [t for t in targets if t.record_only]
+    if main_t:
+        lines = [f"{t.race.deadline} {t.venue}{t.race.rno}R {t.label()}" for t in main_t]
         msg = "締切前に展示・オッズを確認し、条件を満たしたものだけ通知します\n" + "\n".join(lines)
-        title = f"{prefix}本日のチェック対象 {len(targets)} レース"
+        title = f"{prefix}本日のチェック対象 {len(main_t)} レース"
     else:
         msg, title = "条件に合うレースはありませんでした", f"{prefix}本日の対象レースはありません"
+    if rec:
+        msg += f"\n（ほかに優勝戦・準優勝戦など {len(rec)} レースを記録のみ行います）"
     if lady_ex:
         msg += "\n女子戦のため除外：" + "、".join(lady_ex)
     notify(title, msg, priority=3)

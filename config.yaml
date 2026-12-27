@@ -12,6 +12,8 @@ target_race12: false    # 12R（種別を問わず）
 target_yusho: true      # 優勝戦
 target_junyu: true      # 準優勝戦
 junyu_12r_only: true    # 準優勝戦は12Rのものだけ対象
+# 通知はせず、締切前チェックと結果の記録だけ行う種類（REPORT.md で振り返れる）
+record_only_kinds: ["優勝戦", "準優勝戦"]
 exclude_lady_races: true  # 女子戦（出走6人全員が女子）のレースは除外
 exclude_grades: ["G1"]    # このグレードの開催は除外（PG1も含む）。SGも外すなら ["G1", "SG"]
 

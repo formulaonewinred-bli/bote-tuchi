@@ -21,7 +21,8 @@ REPORT = ROOT / "REPORT.md"
 STATE_DIR = ROOT / "state"
 RESULT_FIELDS = ["date", "jcd", "rno", "trifecta", "payout"]
 CHECK_FIELDS = ["date", "jcd", "venue", "rno", "deadline", "kinds", "race_type", "nige", "nigashi", "exhibition",
-                "top1", "top1_odds", "top2", "top2_odds", "odds_123", "odds_132", "odds_124", "verdict", "reason"]
+                "top1", "top1_odds", "top2", "top2_odds", "odds_123", "odds_132", "odds_124", "verdict", "reason",
+                "record_only"]
 # 新しいオッズ条件（1・2番人気がともに 1-2-3/1-3-2/1-2-4）を使い始めた日
 RULE_CHANGED = "20261119"
 
@@ -213,8 +214,10 @@ def make_report():
         return out + [""]
 
     new_rule = [r for r in rows if r["date"] >= RULE_CHANGED]
-    notified = [r for r in new_rule if r["verdict"] == "notify"]
-    excluded = [r for r in new_rule if r["verdict"] == "exclude"]
+    rec_only = [r for r in new_rule if r.get("record_only")]
+    new_rule_main = [r for r in new_rule if not r.get("record_only")]
+    notified = [r for r in new_rule_main if r["verdict"] == "notify"]
+    excluded = [r for r in new_rule_main if r["verdict"] == "exclude"]
 
     def reason_group(r):
         t = r.get("reason", "")
@@ -287,6 +290,10 @@ def make_report():
     ]
     lines += table("通知したレース vs 除外したレース", [("通知した", notified), ("除外した（合計）", excluded)])
     lines += table("除外理由ごと（もし買っていたら）", sorted(by_reason.items()))
+    if rec_only:
+        lines += table("記録のみのレース（12/29〜 優勝戦・準優勝戦。通知はしていない）",
+                       [("条件を満たした（以前なら通知）", [r for r in rec_only if r["verdict"] == "notify"]),
+                        ("条件を満たさなかった", [r for r in rec_only if r["verdict"] == "exclude"])])
     lines += ["### 条件ごとの内訳（チェックした全レース。もし全部買っていたら）", "",
               "通知したレースだけでなく、除外したレースも含めた成績です。区分ごとの的中率・回収率を見ると、"
               "条件をどこまで厳しく／ゆるくするとよいかの目安になります。11/20以前のレースは記録開始前のため、オッズは締切時のもので補っています。", ""]
@@ -297,7 +304,7 @@ def make_report():
               "| 日付 | 場 | R | 種類 | 判定 | 1番人気 | 2番人気 | 結果 | 払戻 | 的中 |",
               "|---|---|---|---|---|---|---|---|---|---|"]
     for r in sorted(rows, key=lambda x: (x["date"], x.get("deadline") or ""), reverse=True)[:40]:
-        verdict = "◎通知" if r["verdict"] == "notify" else "×除外"
+        verdict = ("△記録のみ" if r.get("record_only") else "◎通知") if r["verdict"] == "notify" else "×除外"
         t1 = f"{r.get('top1','')} {r.get('top1_odds','')}".strip() or "-"
         t2 = f"{r.get('top2','')} {r.get('top2_odds','')}".strip() or "-"
         hit = "○" if r["trifecta"] in bets else ""

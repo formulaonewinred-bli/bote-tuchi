@@ -64,3 +64,22 @@ def test_run_auto_state(monkeypatch, tmp_path):
     assert len(sent) == 2  # 一覧 + 16-11
     sent.clear(); monitor.run_auto(dict(CFG, check_minutes_before=18, morning_summary=True), FakeRates())
     assert sent == []  # 2回目は何も送らない
+
+def test_record_only(monkeypatch, tmp_path):
+    import datetime as dt, csv
+    monkeypatch.setattr(monitor, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(monitor, "CHECKS", tmp_path / "checks.csv")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    now = dt.datetime(2026,12,29,12,0,tzinfo=monitor.JST)
+    monkeypatch.setattr(monitor, "now_jst", lambda: now)
+    monkeypatch.setattr(monitor.time, "sleep", lambda s: None)
+    r1 = mk(12); r1.deadline = "12:30"; r2 = mk(4); r2.deadline = "12:40"
+    T = [monitor.Target(r1,["優勝戦"],80,40,record_only=True), monitor.Target(r2,["企画レース"],80,40)]
+    monkeypatch.setattr(monitor, "build_targets", lambda hd,c,r:(T,[]))
+    sent=[]
+    monkeypatch.setattr(monitor, "notify", lambda title,msg,**k: sent.append((title,msg)))
+    monkeypatch.setattr(monitor, "check", lambda t,hd,c,**k:("notify","ok"))
+    monitor.run_auto(dict(CFG, check_minutes_before=18, morning_summary=True), FakeRates())
+    assert len(sent) == 2 and "1 レース" in sent[0][0] and "記録のみ" in sent[0][1]
+    rows = list(csv.DictReader(open(tmp_path / "checks.csv")))
+    assert [r["record_only"] for r in rows] == ["1", ""]
