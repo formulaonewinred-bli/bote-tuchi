@@ -15,7 +15,26 @@ from collections import defaultdict
 
 from .common import ROOT, VENUES, http_get, load_config, log, now_jst
 from .results import parse_k_results
-from .stats import Rates, extract_lzh, k_url, parse_k_text
+import re
+import unicodedata
+
+from .stats import RACE_DIST, RACE_HEAD, Rates, extract_lzh, k_url, parse_k_text
+
+
+def race_names(text: str) -> dict[tuple[str, int], str]:
+    """{(場コード, R): レース名（例: 優勝戦）}"""
+    out, jcd = {}, None
+    for raw in text.splitlines():
+        line = unicodedata.normalize("NFKC", raw)
+        m = re.match(r"^(\d{2})KBGN", line.strip())
+        if m:
+            jcd = m.group(1)
+            continue
+        m = RACE_HEAD.match(line)
+        if m and jcd and RACE_DIST.search(line):
+            name = line[m.end():RACE_DIST.search(line).start()].strip()
+            out[(jcd, int(m.group(1)))] = re.sub(r"\s+", "", name)
+    return out
 
 OUT = ROOT / "VENUE_REPORT.md"
 
@@ -35,10 +54,12 @@ def collect(days: int) -> list[dict]:
             log(f"{ds}: 解凍失敗 {e}")
             continue
         res = parse_k_results(text)
+        names = race_names(text)
         for r in parse_k_text(text, ds):
             got = res.get((r["jcd"], int(r["rno"])))
             if got:
-                rows.append({**r, "trifecta": got[0], "payout": got[1]})
+                rows.append({**r, "trifecta": got[0], "payout": got[1],
+                             "name": names.get((r["jcd"], int(r["rno"])), "")})
         if i % 20 == 0:
             log(f"{ds} まで {len(rows)} レース")
     return rows
@@ -128,6 +149,27 @@ def main():
     for venue, rno, n, h, ret, in1, an, ah, aret, ain1 in kik:
         lines.append(f"| {venue}{rno}R | {n} | {pct(h, n)} | {pct(ret, n * 100 * len(bets))} | {pct(in1, n)} | "
                      f"{an} | {pct(ah, an)} | {pct(aret, an * 100 * len(bets))} |")
+    # ---- 優勝戦・準優勝戦（12R）の場ごと ----
+    for label, test in [("優勝戦（12R）", lambda r: "優勝" in r["name"] and "準優" not in r["name"]),
+                        ("準優勝戦（12R）", lambda r: "準優" in r["name"])]:
+        lines += ["", f"## {label}：場ごと", "",
+                  "| 場 | ガチガチ条件のレース数 | 的中率 | 回収率 | 1号艇1着率 | 参考：全レース数 | 参考：全レースの回収率 |",
+                  "|---|---|---|---|---|---|---|"]
+        tbl = []
+        for jcd in sorted(by_all):
+            allr = [r for r in by_all[jcd] if int(r["rno"]) == 12 and test(r)]
+            gr = [r for r in by_g.get(jcd, []) if int(r["rno"]) == 12 and test(r)]
+            n, h, ret, in1 = stat(gr, bets)
+            an, ah, aret, _ = stat(allr, bets)
+            tbl.append((VENUES.get(jcd, jcd), n, h, ret, in1, an, aret))
+        tbl.sort(key=lambda t: -(t[3] / (t[1] * 300)) if t[1] else 1)
+        for v, n, h, ret, in1, an, aret in tbl:
+            lines.append(f"| {v} | {n} | {pct(h, n)} | {pct(ret, n * 100 * len(bets))} | {pct(in1, n)} | {an} | "
+                         f"{pct(aret, an * 100 * len(bets))} |")
+        g_all = [r for jcd in by_g for r in by_g[jcd] if int(r["rno"]) == 12 and test(r)]
+        n, h, ret, in1 = stat(g_all, bets)
+        lines.append(f"| **全場** | {n} | {pct(h, n)} | {pct(ret, n * 100 * len(bets))} | {pct(in1, n)} | | |")
+        log(f"{label} 名前一致 {sum(1 for r in rows if int(r['rno']) == 12 and test(r))} レース")
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     log("VENUE_REPORT.md を作成")
     print("\n".join(lines))
