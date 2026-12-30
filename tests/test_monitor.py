@@ -54,6 +54,7 @@ def test_run_auto_state(monkeypatch, tmp_path):
     r_done = mk(4);  r_done.deadline = "12:30"
     T = [monitor.Target(r_past,["12R"],80,40), monitor.Target(r_soon,["準優勝戦"],80,40), monitor.Target(r_done,["企画レース"],80,40)]
     monkeypatch.setattr(monitor, "build_targets", lambda hd,c,r:(T,[]))
+    monkeypatch.setattr(official, "fetch_jcds", lambda hd: [("16", "is-ippan")])
     sent=[]
     monkeypatch.setattr(monitor, "notify", lambda title,msg,**k: sent.append(title))
     monkeypatch.setattr(monitor, "check", lambda t,hd,c,**k:("notify","ok"))
@@ -76,6 +77,7 @@ def test_record_only(monkeypatch, tmp_path):
     r1 = mk(12); r1.deadline = "12:30"; r2 = mk(4); r2.deadline = "12:40"
     T = [monitor.Target(r1,["優勝戦"],80,40,record_only=True), monitor.Target(r2,["企画レース"],80,40)]
     monkeypatch.setattr(monitor, "build_targets", lambda hd,c,r:(T,[]))
+    monkeypatch.setattr(official, "fetch_jcds", lambda hd: [("16", "is-ippan")])
     sent=[]
     monkeypatch.setattr(monitor, "notify", lambda title,msg,**k: sent.append((title,msg)))
     monkeypatch.setattr(monitor, "check", lambda t,hd,c,**k:("notify","ok"))
