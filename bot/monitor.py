@@ -251,6 +251,11 @@ def run_auto(cfg: dict, rates: Rates):
     began = now_jst()
     hd = began.strftime("%Y%m%d")
     state = load_state(hd)
+    for attempt in range(4):
+        if official.fetch_jcds(hd):
+            break
+        log("開催一覧を取得できません（公式サイトの一時的な拒否の可能性）。5分後に再試行します")
+        time.sleep(300)
     targets, lady_ex = build_targets(hd, cfg, rates)
     log(f"本日のチェック対象 {len(targets)} レース")
     for t in targets:

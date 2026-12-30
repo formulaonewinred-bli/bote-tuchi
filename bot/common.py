@@ -41,7 +41,7 @@ def log(*args):
     print(now_jst().strftime("%H:%M:%S"), *args, flush=True)
 
 
-def http_get(url: str, *, binary: bool = False, retries: int = 3, timeout: int = 30):
+def http_get(url: str, *, binary: bool = False, retries: int = 4, timeout: int = 30):
     global _last_request
     for attempt in range(1, retries + 1):
         wait = REQUEST_INTERVAL - (time.time() - _last_request)
@@ -52,6 +52,11 @@ def http_get(url: str, *, binary: bool = False, retries: int = 3, timeout: int =
             r = _session.get(url, timeout=timeout)
             if r.status_code == 404:
                 return None
+            if r.status_code == 403:
+                # 公式サイトが一時的にアクセスを拒否することがある。少し長めに待って再試行
+                log(f"403（一時的な拒否） ({attempt}/{retries}) {url}")
+                time.sleep(45 * attempt)
+                continue
             r.raise_for_status()
             if binary:
                 return r.content
