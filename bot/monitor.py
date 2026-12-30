@@ -200,7 +200,7 @@ def save_state(hd: str, state: dict, msg: str):
 CHECKS = ROOT / "data" / "checks.csv"
 CHECK_FIELDS = ["date", "jcd", "venue", "rno", "deadline", "kinds", "race_type", "nige", "nigashi", "exhibition",
                 "top1", "top1_odds", "top2", "top2_odds", "odds_123", "odds_132", "odds_124", "verdict", "reason",
-                "record_only"]
+                "record_only", "klass1", "klass2"]
 
 
 def _ensure_header():
@@ -229,7 +229,8 @@ def record_check(hd: str, t: Target, verdict: str):
     info = t.info or {}
     row = {"date": hd, "jcd": t.race.jcd, "venue": t.venue, "rno": t.race.rno, "deadline": t.race.deadline,
            "kinds": "・".join(t.kinds), "race_type": t.race.race_type, "nige": f"{t.nige:.1f}",
-           "nigashi": f"{t.nigashi:.1f}", "verdict": verdict, "record_only": "1" if t.record_only else "", **info}
+           "nigashi": f"{t.nigashi:.1f}", "verdict": verdict, "record_only": "1" if t.record_only else "",
+           "klass1": t.race.racers[0].klass, "klass2": t.race.racers[1].klass, **info}
     with open(CHECKS, "a", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=CHECK_FIELDS, extrasaction="ignore")
         if new:

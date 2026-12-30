@@ -22,7 +22,7 @@ STATE_DIR = ROOT / "state"
 RESULT_FIELDS = ["date", "jcd", "rno", "trifecta", "payout"]
 CHECK_FIELDS = ["date", "jcd", "venue", "rno", "deadline", "kinds", "race_type", "nige", "nigashi", "exhibition",
                 "top1", "top1_odds", "top2", "top2_odds", "odds_123", "odds_132", "odds_124", "verdict", "reason",
-                "record_only"]
+                "record_only", "klass1", "klass2"]
 # 新しいオッズ条件（1・2番人気がともに 1-2-3/1-3-2/1-2-4）を使い始めた日
 RULE_CHANGED = "20261119"
 
