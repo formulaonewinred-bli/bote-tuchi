@@ -4,6 +4,7 @@
   "21-1": "notify",
   "21-4": "notify",
   "09-1": "exclude",
-  "09-5": "notify"
+  "09-5": "notify",
+  "02-12": "exclude"
  }
 }
